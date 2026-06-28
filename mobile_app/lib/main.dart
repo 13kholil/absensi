@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kantor_absensi/screens/auth/login_screen.dart';
+import 'package:kantor_absensi/screens/home/home_screen.dart';
 
 void main() {
   runApp(MyApp());
@@ -17,8 +18,7 @@ class MyApp extends StatelessWidget {
       initialRoute: '/login',
       routes: {
         '/login': (context) => LoginScreen(),
-        // '/home': (context) => HomeScreen(),
-        // '/reset-password': (context) => ResetPasswordScreen(),
+        '/home': (context) => HomeScreen(),
       },
     );
   }
