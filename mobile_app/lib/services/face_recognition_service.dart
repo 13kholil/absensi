@@ -50,4 +50,17 @@ class FaceRecognitionService {
     }
     return sum;
   }
+
+  Future<bool> isFaceMatch(Uint8List imageBytes, String storedFaceHash) async {
+    final currentEmbedding = await getFaceEmbedding(imageBytes);
+    
+    // Convert storedFaceHash (string) to List<double>
+    final storedEmbedding = storedFaceHash
+        .split(',')
+        .map((s) => double.parse(s))
+        .toList();
+    
+    final distance = compareEmbeddings(currentEmbedding, storedEmbedding);
+    return distance < 0.6; // Threshold
+  }
 }

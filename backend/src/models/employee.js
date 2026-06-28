@@ -12,6 +12,13 @@ class Employee {
     return rows[0];
   }
 
+  static async findByEmail(email) {
+    const query = 'SELECT * FROM employees WHERE email = $1';
+    const values = [email];
+    const { rows } = await pool.query(query, values);
+    return rows[0];
+  }
+
   static async create(employeeData) {
     const { nip, name, email, password, face_hash, profile_picture_url, is_admin } = employeeData;
     const password_hash = await bcrypt.hash(password, 10);

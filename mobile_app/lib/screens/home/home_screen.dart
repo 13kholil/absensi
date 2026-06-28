@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kantor_absensi/services/db_service.dart';
+import 'package:kantor_absensi/services/sync_service.dart';
 import 'package:kantor_absensi/screens/attendance/attendance_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -13,6 +14,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _employee;
   bool _isLoading = true;
+  bool _isSyncing = false;
 
   @override
   void initState() {
@@ -47,6 +49,28 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _syncData() async {
+    setState(() {
+      _isSyncing = true;
+    });
+
+    try {
+      final syncService = SyncService();
+      await syncService.syncUnsyncedAttendanceRecords();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sinkronisasi data absensi berhasil')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyinkronkan data: ${e.toString()}')),
+      );
+    } finally {
+      setState(() {
+        _isSyncing = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -60,12 +84,18 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text('Aplikasi Absensi'),
         actions: [
           IconButton(
+            icon: Icon(Icons.sync),
+            onPressed: _isSyncing ? null : _syncData,
+            tooltip: 'Sinkronisasi Data',
+          ),
+          IconButton(
             icon: Icon(Icons.logout),
             onPressed: () async {
               final prefs = await SharedPreferences.getInstance();
               await prefs.remove('logged_in_nip');
               Navigator.pushReplacementNamed(context, '/login');
             },
+            tooltip: 'Logout',
           ),
         ],
       ),

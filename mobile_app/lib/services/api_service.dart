@@ -50,4 +50,30 @@ class ApiService {
       throw Exception('Gagal mengambil jam kerja: ${response.body}');
     }
   }
+
+  Future<void> resetPassword(String email) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/auth/reset-password');
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email}),
+    ).timeout(AppConstants.apiTimeout);
+
+    if (response.statusCode != 200) {
+      throw Exception('Gagal mengirim link reset sandi: ${response.body}');
+    }
+  }
+
+  Future<void> syncAttendanceRecord(Map<String, dynamic> record) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/attendance');
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(record),
+    ).timeout(AppConstants.apiTimeout);
+
+    if (response.statusCode != 200) {
+      throw Exception('Gagal menyinkronkan data absensi: ${response.body}');
+    }
+  }
 }

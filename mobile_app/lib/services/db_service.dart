@@ -87,4 +87,23 @@ class DBService {
     final db = await database;
     return await db.insert('attendance_records', record);
   }
+
+  Future<List<Map<String, dynamic>>> getUnsyncedAttendanceRecords() async {
+    final db = await database;
+    return await db.query(
+      'attendance_records',
+      where: 'synced_to_server = ?',
+      whereArgs: [0],
+    );
+  }
+
+  Future<int> markAttendanceRecordAsSynced(int id) async {
+    final db = await database;
+    return await db.update(
+      'attendance_records',
+      {'synced_to_server': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }

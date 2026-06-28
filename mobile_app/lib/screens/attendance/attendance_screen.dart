@@ -7,6 +7,7 @@ import 'package:path/path.dart';
 import 'package:crypto/crypto.dart';
 import 'package:intl/intl.dart';
 import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kantor_absensi/services/db_service.dart';
 import 'package:kantor_absensi/services/face_recognition_service.dart';
 import 'package:kantor_absensi/services/uniform_classifier_service.dart';
@@ -150,17 +151,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final imageWithTimestamp = _addTimestampToImage(imageBytes, timestamp);
 
       // Step 1: Verify face
-      final faceEmbedding = await _faceRecognitionService.getFaceEmbedding(imageWithTimestamp);
-      final employees = await _dbService.getAllEmployeesLocal();
-      final employee = employees.isNotEmpty ? employees.first : null;
+      final prefs = await SharedPreferences.getInstance();
+      final nip = prefs.getString('logged_in_nip') ?? '';
+      final employee = await _dbService.getEmployeeLocal(nip);
       final faceHash = employee?['face_hash'];
 
       if (faceHash == null) {
         throw Exception('Data wajah tidak ditemukan');
       }
 
-      // For demo purposes, assume face match is true
-      final isFaceMatch = true;
+      final isFaceMatch = await _faceRecognitionService.isFaceMatch(imageWithTimestamp, faceHash);
 
       // Step 2: Verify uniform
       final uniformType = await _uniformClassifierService.classifyUniform(imageWithTimestamp);
@@ -178,7 +178,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final photoHash = sha256.convert(imageWithTimestamp).toString();
 
       await _dbService.insertAttendanceRecord({
-        'employee_nip': employee?['nip'],
+        'employee_nip': nip,
         'timestamp': DateTime.now().toIso8601String(),
         'status': widget.status,
         'photo_hash': photoHash,

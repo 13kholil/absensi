@@ -4,6 +4,7 @@ const cors = require('cors');
 const config = require('./config');
 const authRoutes = require('./routes/auth');
 const settingsRoutes = require('./routes/settings');
+const attendanceRoutes = require('./routes/attendance');
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.use(bodyParser.json());
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
