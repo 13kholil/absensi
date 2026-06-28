@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kantor_absensi/services/api_service.dart';
 import 'package:kantor_absensi/services/db_service.dart';
 
@@ -36,15 +37,20 @@ class _LoginScreenState extends State<LoginScreen> {
         'id': response['employee']['id'],
         'nip': response['employee']['nip'],
         'name': response['employee']['name'],
+        'face_hash': response['employee']['face_hash'],
         'is_admin': response['employee']['is_admin'] ? 1 : 0,
         'token': response['token'],
       });
+
+      // Simpan NIP di SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('logged_in_nip', _nipController.text.trim());
 
       // Navigate to home screen
       Navigator.pushReplacementNamed(context, '/home');
     } catch (e) {
       setState(() {
-        _errorMessage = 'Login gagal: ${e.toString()}'; 
+        _errorMessage = 'Login gagal: ${e.toString()}';
       });
     } finally {
       setState(() {

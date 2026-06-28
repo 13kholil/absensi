@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kantor_absensi/services/db_service.dart';
 import 'package:kantor_absensi/screens/attendance/attendance_screen.dart';
 
@@ -20,11 +21,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadEmployeeData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final nip = prefs.getString('logged_in_nip') ?? '';
+
     final dbService = DBService();
-    // Get the first employee (for simplicity, assume single user per device)
-    final employees = await dbService.database.then((db) => db.query('employees_local'));
+    final employee = await dbService.getEmployeeLocal(nip);
+
     setState(() {
-      _employee = employees.isNotEmpty ? employees.first : null;
+      _employee = employee;
       _isLoading = false;
     });
   }
@@ -57,8 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             icon: Icon(Icons.logout),
-            onPressed: () {
-              // TODO: Implement logout
+            onPressed: () async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.remove('logged_in_nip');
               Navigator.pushReplacementNamed(context, '/login');
             },
           ),

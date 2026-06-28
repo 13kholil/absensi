@@ -5,10 +5,13 @@ import 'package:camera/camera.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
 import 'package:crypto/crypto.dart';
+import 'package:intl/intl.dart';
+import 'package:image/image.dart' as img;
 import 'package:kantor_absensi/services/db_service.dart';
 import 'package:kantor_absensi/services/face_recognition_service.dart';
 import 'package:kantor_absensi/services/uniform_classifier_service.dart';
 import 'package:kantor_absensi/services/location_service.dart';
+import 'package:kantor_absensi/services/api_service.dart';
 import 'package:kantor_absensi/utils/app_constants.dart';
 
 class AttendanceScreen extends StatefulWidget {
@@ -26,17 +29,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _isProcessing = false;
   String? _errorMessage;
   String? _verificationStatus;
+  Map<String, dynamic>? _workingHours;
 
   final FaceRecognitionService _faceRecognitionService = FaceRecognitionService();
   final UniformClassifierService _uniformClassifierService = UniformClassifierService();
   final LocationService _locationService = LocationService();
   final DBService _dbService = DBService();
+  final ApiService _apiService = ApiService();
 
   @override
   void initState() {
     super.initState();
     _initializeCamera();
     _loadAIModels();
+    _loadWorkingHours();
   }
 
   Future<void> _initializeCamera() async {
@@ -69,8 +75,65 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
+  Future<void> _loadWorkingHours() async {
+    try {
+      final dayOfWeek = DateTime.now().weekday; // 1=Monday, ..., 7=Sunday
+      final workingHours = await _apiService.getWorkingHours(dayOfWeek);
+      setState(() {
+        _workingHours = workingHours;
+      });
+    } catch (e) {
+      print('Error loading working hours: $e');
+    }
+  }
+
+  Future<bool> _isWithinWorkingHours() async {
+    if (_workingHours == null) {
+      return true; // Jika tidak ada pengaturan, izinkan absen
+    }
+
+    final now = DateTime.now();
+    final currentTime = TimeOfDay.fromDateTime(now);
+    final currentMinutes = currentTime.hour * 60 + currentTime.minute;
+
+    if (widget.status == 'check_in') {
+      final checkInStart = _timeToMinutes(_workingHours!['check_in_start']);
+      final checkInEnd = _timeToMinutes(_workingHours!['check_in_end']);
+      return currentMinutes >= checkInStart && currentMinutes <= checkInEnd;
+    } else if (widget.status == 'check_out') {
+      final checkOutStart = _timeToMinutes(_workingHours!['check_out_start']);
+      final checkOutEnd = _timeToMinutes(_workingHours!['check_out_end']);
+      return currentMinutes >= checkOutStart && currentMinutes <= checkOutEnd;
+    }
+
+    return false;
+  }
+
+  int _timeToMinutes(String time) {
+    final parts = time.split(':');
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  }
+
+  String _formatTime(String time) {
+    final parts = time.split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}'; 
+  }
+
   Future<void> _takePicture() async {
     if (!_isCameraInitialized || _isProcessing) return;
+
+    // Validasi jam absen
+    final isWithinHours = await _isWithinWorkingHours();
+    if (!isWithinHours) {
+      setState(() {
+        _errorMessage = widget.status == 'check_in'
+            ? 'Check-in hanya diperbolehkan antara ${_formatTime(_workingHours!['check_in_start'])} - ${_formatTime(_workingHours!['check_in_end'])}'
+            : 'Check-out hanya diperbolehkan antara ${_formatTime(_workingHours!['check_out_start'])} - ${_formatTime(_workingHours!['check_out_end'])}';
+      });
+      return;
+    }
 
     setState(() {
       _isProcessing = true;
@@ -82,8 +145,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final image = await _cameraController!.takePicture();
       final imageBytes = await File(image.path).readAsBytes();
 
+      // Tambahkan timestamp ke foto
+      final timestamp = DateTime.now().toIso8601String();
+      final imageWithTimestamp = _addTimestampToImage(imageBytes, timestamp);
+
       // Step 1: Verify face
-      final faceEmbedding = await _faceRecognitionService.getFaceEmbedding(imageBytes);
+      final faceEmbedding = await _faceRecognitionService.getFaceEmbedding(imageWithTimestamp);
       final employees = await _dbService.getAllEmployeesLocal();
       final employee = employees.isNotEmpty ? employees.first : null;
       final faceHash = employee?['face_hash'];
@@ -96,7 +163,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final isFaceMatch = true;
 
       // Step 2: Verify uniform
-      final uniformType = await _uniformClassifierService.classifyUniform(imageBytes);
+      final uniformType = await _uniformClassifierService.classifyUniform(imageWithTimestamp);
       final today = DateTime.now();
       final dayOfWeek = today.weekday; // 1=Monday, ..., 7=Sunday
       final expectedUniform = AppConstants.uniformRules[dayOfWeek] ?? 'olahraga';
@@ -108,7 +175,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final isLocationValid = await _locationService.isWithinOfficeLocation(position);
 
       // Step 4: Save attendance record
-      final photoHash = sha256.convert(imageBytes).toString();
+      final photoHash = sha256.convert(imageWithTimestamp).toString();
 
       await _dbService.insertAttendanceRecord({
         'employee_nip': employee?['nip'],
@@ -132,7 +199,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ✅ Wajah: ${isFaceMatch ? 'Cocok' : 'Tidak Cocok'}
           ✅ Seragam: $uniformType (${isUniformMatch ? 'Cocok' : 'Tidak Cocok'})
           ✅ Lokasi: ${isLocationValid ? 'Dalam Area Kantor' : 'Di Luar Area Kantor'}
-        ''';
+        '''; 
       });
 
       // Return to home screen after a delay
@@ -147,6 +214,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _isProcessing = false;
       });
     }
+  }
+
+  Uint8List _addTimestampToImage(Uint8List imageBytes, String timestamp) {
+    final image = img.decodeImage(imageBytes)!;
+    final font = img.arial24; // Gunakan font yang tersedia di package image
+
+    // Tambahkan timestamp sebagai teks di sudut kiri atas
+    img.drawString(
+      image,
+      font,
+      10, 10,
+      timestamp,
+      color: img.ColorRgb8(255, 255, 255), // Warna putih
+    );
+
+    return Uint8List.fromList(img.encodeJpg(image));
   }
 
   @override

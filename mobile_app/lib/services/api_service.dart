@@ -39,4 +39,15 @@ class ApiService {
       throw Exception('Gagal mengambil profil karyawan: ${response.body}');
     }
   }
+
+  Future<Map<String, dynamic>?> getWorkingHours(int dayOfWeek) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/settings/working-hours/$dayOfWeek');
+    final response = await http.get(url).timeout(AppConstants.apiTimeout);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Gagal mengambil jam kerja: ${response.body}');
+    }
+  }
 }
