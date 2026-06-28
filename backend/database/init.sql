@@ -66,6 +66,18 @@ CREATE TABLE wfh_policies (
   UNIQUE(employee_id, date)
 );
 
+-- Create working_hours table
+CREATE TABLE working_hours (
+  id SERIAL PRIMARY KEY,
+  day_of_week INTEGER NOT NULL, -- 0=Sunday, 1=Monday, ..., 6=Saturday
+  check_in_start TIME NOT NULL, -- Batas awal check-in (misal: 07:30:00)
+  check_in_end TIME NOT NULL,   -- Batas akhir check-in (misal: 09:00:00)
+  check_out_start TIME NOT NULL, -- Batas awal check-out (misal: 16:30:00)
+  check_out_end TIME NOT NULL,   -- Batas akhir check-out (misal: 17:30:00)
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Insert default uniform schedules
 INSERT INTO uniform_schedules (day_of_week, uniform_type) VALUES
   (1, 'kakhy'), -- Monday
@@ -73,3 +85,11 @@ INSERT INTO uniform_schedules (day_of_week, uniform_type) VALUES
   (3, 'putih-hitam'), -- Wednesday
   (4, 'batik'), -- Thursday
   (5, 'olahraga'); -- Friday
+
+-- Insert default working hours
+INSERT INTO working_hours (day_of_week, check_in_start, check_in_end, check_out_start, check_out_end) VALUES
+  (1, '07:30:00', '09:00:00', '16:30:00', '17:30:00'), -- Monday
+  (2, '07:30:00', '09:00:00', '16:30:00', '17:30:00'), -- Tuesday
+  (3, '07:30:00', '09:00:00', '16:30:00', '17:30:00'), -- Wednesday
+  (4, '07:30:00', '09:00:00', '16:30:00', '17:30:00'), -- Thursday
+  (5, '07:30:00', '09:00:00', '16:30:00', '17:30:00'); -- Friday
