@@ -68,6 +68,11 @@ class DBService {
     return maps.isNotEmpty ? maps.first : null;
   }
 
+  Future<List<Map<String, dynamic>>> getAllEmployeesLocal() async {
+    final db = await database;
+    return await db.query('employees_local');
+  }
+
   Future<int> updateEmployeeToken(String nip, String token) async {
     final db = await database;
     return await db.update(
@@ -76,5 +81,10 @@ class DBService {
       where: 'nip = ?',
       whereArgs: [nip],
     );
+  }
+
+  Future<int> insertAttendanceRecord(Map<String, dynamic> record) async {
+    final db = await database;
+    return await db.insert('attendance_records', record);
   }
 }
